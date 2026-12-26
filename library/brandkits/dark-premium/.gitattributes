@@ -1,0 +1,3 @@
+# Preserve upstream whitespace in third-party files.
+templates/command-palette/assets/gsap.min.js -whitespace
+templates/command-palette/licenses/Inter-OFL.txt -whitespace

@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Command palette - Dark Premium</title>
+  <!-- Layout, sizes and motion follow the beUI Command Palette (MIT, github.com/starc007/ui-components), rebuilt for a seekable timeline. -->
+  <script src="assets/gsap.min.js"></script>
+  <style>
+    @font-face { font-family: "Geist Local"; font-weight: 600; src: url("fonts/Geist-SemiBold.ttf") format("truetype"); }
+    @font-face { font-family: "Inter Local"; font-weight: 400; src: url("fonts/inter-400.ttf") format("truetype"); }
+    @font-face { font-family: "Inter Local"; font-weight: 500; src: url("fonts/inter-500.ttf") format("truetype"); }
+
+    /* Dark Premium brand values, the same as tokens.css. For another product change only the four --accent values. */
+    :root {
+      --bg: #0a0b0e; --surface: #14161b; --raised: #1d2027;
+      --text: #f4f6f8; --text-calm: #a9b0bc; --text-hint: #868e9b;
+      --accent: #3565f5; --accent-rgb: 53, 101, 245; --accent-text: #8fb0ff; --accent-text-rgb: 143, 176, 255;
+      --surface-rgb: 20, 22, 27;
+      --border: rgba(255, 255, 255, 0.09); --edge: inset 0 1.5px 0 rgba(255, 255, 255, 0.07);
+      --shadow: 0 40px 90px -10px rgba(0, 0, 0, 0.7);
+      --r-key: 12px; --r-row: 16px; --r-window: 28px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+    #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); font-family: "Inter Local", sans-serif; font-weight: 500; color: var(--text); }
+    .layer { position: absolute; inset: 0; }
+
+    /* Backdrop: one soft light from above, fine grain */
+    #light-top { position: absolute; left: 60px; top: -760px; width: 1800px; height: 1400px; background: radial-gradient(closest-side, rgba(var(--accent-rgb), 0.32), rgba(var(--accent-rgb), 0.13) 48%, transparent); }
+    #grain { position: absolute; inset: 0; opacity: 0.75; background: url("assets/grain.png"); }
+
+    /* Shortcut keys. Scaled down they match the small keys in the search field exactly. */
+    .cap { position: absolute; top: 450px; width: 180px; height: 180px; }
+    #cap-cmd { left: 766px; }
+    #cap-k { left: 974px; }
+    .cap-base { position: absolute; inset: 0 0 -12px; border-radius: 56px; background: #0d0f12; box-shadow: 0 0 0 1.5px var(--border), var(--shadow); }
+    .cap-face { position: absolute; inset: 0; border-radius: 56px; background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--border), var(--edge); display: flex; align-items: center; justify-content: center; font-size: 100px; font-weight: 500; }
+    .cap-lit { position: absolute; inset: 0; border-radius: 56px; background: rgba(var(--accent-rgb), 0.55); box-shadow: inset 0 0 0 2px var(--accent-text); opacity: 0; }
+    .cap-glyph { position: relative; }
+
+    /* Title and palette, on an 8 px grid */
+    #camera { position: absolute; inset: 0; will-change: transform; }
+    #title { position: absolute; left: 410px; top: 108px; width: 1096px; text-align: center; font-family: "Geist Local", "Inter Local", sans-serif; font-size: 64px; line-height: 72px; font-weight: 600; letter-spacing: -0.03em; white-space: nowrap; opacity: 0; }
+    #panel { position: absolute; left: 412px; top: 228px; width: 1096px; height: 744px; border-radius: var(--r-window); opacity: 0; background: var(--surface); box-shadow: 0 0 0 1.5px var(--border), var(--edge), var(--shadow); }
+    #field { position: absolute; left: 0; top: 0; width: 100%; height: 96px; border-bottom: 1.5px solid var(--border); }
+    #field .icon { position: absolute; left: 36px; top: 32px; color: var(--text-calm); }
+    #placeholder, #query { position: absolute; left: 92px; top: 0; line-height: 95px; font-size: 30px; font-weight: 400; letter-spacing: -0.005em; white-space: pre; }
+    #placeholder { color: var(--text-hint); }
+    .ch { position: relative; opacity: 0; --caret: 0; }
+    .ch::after, #caret { content: ""; position: absolute; width: 3px; height: 36px; border-radius: 2px; background: var(--accent-text); }
+    .ch::after { right: -6px; top: 0; opacity: var(--caret); }
+    #caret { left: 88px; top: 30px; }
+    #shortcut { position: absolute; right: 36px; top: 28px; display: flex; gap: 8px; opacity: 0; }
+
+    #list { position: absolute; left: 12px; right: 12px; top: 96px; height: 576px; overflow: hidden; }
+    #list-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 96px; background: linear-gradient(to bottom, rgba(var(--surface-rgb), 0), var(--surface)); }
+    #highlight { position: absolute; left: 0; right: 0; top: 0; height: 72px; }
+    #highlight-tint { position: absolute; inset: 0; border-radius: var(--r-row); background: rgba(255, 255, 255, 0.08); }
+    #highlight-pick { position: absolute; inset: 0; border-radius: var(--r-row); background: rgba(var(--accent-rgb), 0.28); box-shadow: inset 0 0 0 1.5px rgba(var(--accent-text-rgb), 0.5); opacity: 0; }
+    .group { position: absolute; left: 24px; top: 0; height: 48px; line-height: 48px; font-size: 24px; color: var(--text-hint); }
+    .row { position: absolute; left: 0; right: 0; top: 0; height: 72px; padding: 0 24px; display: flex; align-items: center; gap: 24px; color: var(--text-calm); }
+    .label { flex: 1; font-size: 28px; letter-spacing: -0.01em; white-space: nowrap; }
+    .icon { width: 32px; height: 32px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+    .key { display: inline-flex; height: 40px; min-width: 40px; align-items: center; justify-content: center; padding: 0 8px; border-radius: var(--r-key); background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--border); font-family: inherit; font-size: 22px; font-weight: 500; color: var(--text-calm); }
+    #done-fill { fill: var(--accent); stroke: none; opacity: 0; }
+    #done-tick { stroke: #ffffff; stroke-width: 2.2; stroke-dasharray: 13; stroke-dashoffset: 13; }
+    #done-label { position: absolute; right: 24px; font-size: 24px; color: var(--accent-text); opacity: 0; }
+
+    #footer { position: absolute; left: 0; right: 0; bottom: 0; height: 72px; border-top: 1.5px solid var(--border); padding: 0 36px; display: flex; align-items: center; gap: 12px; font-size: 24px; color: var(--text-hint); }
+    #footer .gap { margin-right: 24px; }
+    #footer .end { margin-left: auto; }
+    #footer .key { position: relative; }
+    .hit { position: absolute; inset: 0; border-radius: var(--r-key); background: rgba(var(--accent-rgb), 0.4); box-shadow: inset 0 0 0 1.5px var(--accent-text); opacity: 0; }
+    .hit + span { position: relative; }
+  </style>
+</head>
+<body>
+  <div id="root" data-hf-id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080" data-duration="6" data-fps="30">
+
+    <!-- Backdrop -->
+    <div id="backdrop" data-hf-id="backdrop" class="layer clip" data-start="0" data-duration="6" data-track-index="0" data-layout-ignore style="z-index: 1">
+      <div id="light-top" data-hf-id="light-top"></div>
+      <div id="grain" data-hf-id="grain"></div>
+    </div>
+
+    <!-- Command palette -->
+    <div id="palette" data-hf-id="palette" class="layer clip" data-start="0.7" data-duration="5.3" data-track-index="1" style="z-index: 2">
+      <div id="camera" data-hf-id="camera">
+        <div id="title" data-hf-id="title">Every command, one shortcut away</div>
+        <div id="panel" data-hf-id="panel">
+          <div id="field" data-hf-id="field">
+            <svg data-hf-id="hf-beho" class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle data-hf-id="hf-r9ft" cx="11" cy="11" r="7" /><path data-hf-id="hf-t22d" d="M20.500 20.500 16.200 16.200" /></svg>
+            <span id="placeholder" data-hf-id="placeholder" data-layout-allow-overlap>Type a command or search…</span>
+            <span id="query" data-hf-id="query" data-layout-allow-overlap><span class="ch" id="q-0" data-hf-id="q-0">i</span><span class="ch" id="q-1" data-hf-id="q-1">s</span><span class="ch" id="q-2" data-hf-id="q-2">s</span><span class="ch" id="q-3" data-hf-id="q-3">u</span><span class="ch" id="q-4" data-hf-id="q-4">e</span></span>
+            <span id="caret" data-hf-id="caret"></span>
+            <div id="shortcut" data-hf-id="shortcut"><kbd class="key" data-hf-id="chip-cmd">⌘</kbd><kbd class="key" data-hf-id="chip-k">K</kbd></div>
+          </div>
+          <div id="list" data-hf-id="list" data-layout-allow-overflow>
+            <div id="highlight" data-hf-id="highlight" data-layout-ignore><div id="highlight-tint" data-hf-id="highlight-tint"></div><div id="highlight-pick" data-hf-id="highlight-pick"></div></div>
+            <div class="group" id="group-actions" data-hf-id="group-actions">Actions</div>
+            <div class="group" id="group-navigation" data-hf-id="group-navigation">Navigation</div>
+            <div class="row" id="row-create" data-hf-id="row-create">
+              <svg data-hf-id="hf-tses" class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle data-hf-id="hf-1iwn" cx="12" cy="12" r="9"/><path data-hf-id="hf-ks40" d="M12 8v8M8 12h8"/></svg>
+              <span class="label" data-hf-id="label-create">Create new issue</span>
+              <kbd class="key" id="hint-create" data-hf-id="hint-create">C</kbd>
+            </div>
+            <div class="row" id="row-invite" data-hf-id="row-invite">
+              <svg data-hf-id="hf-slhp" class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle data-hf-id="hf-y0st" cx="10" cy="8" r="4"/><path data-hf-id="hf-5apk" d="M3 20c0-3.6 3-6 7-6 1.5 0 2.9.3 4 1M18 14v6M15 17h6"/></svg>
+              <span class="label" data-hf-id="label-invite">Invite teammates</span>
+              <kbd class="key" id="hint-invite" data-hf-id="hint-invite">I</kbd>
+            </div>
+            <div class="row" id="row-assign" data-hf-id="row-assign">
+              <svg data-hf-id="hf-szsq" class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle data-hf-id="hf-jnj3" cx="12" cy="8" r="4"/><path data-hf-id="hf-k7j3" d="M4.5 20c.4-3.6 3.4-6 7.500-6s7.100 2.400 7.500 6"/></svg>
+              <span class="label" data-hf-id="label-assign">Assign issue to…</span>
+              <kbd class="key" id="hint-assign" data-hf-id="hint-assign">A</kbd>
+            </div>
+            <div class="row" id="row-priority" data-hf-id="row-priority">
+              <svg data-hf-id="hf-uzbv" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path data-hf-id="hf-n9lb" d="M5 19v-4M12 19v-9M19 19V5"/></svg>
+              <span class="label" data-hf-id="label-priority">Set issue priority</span>
+              <kbd class="key" id="hint-priority" data-hf-id="hint-priority">P</kbd>
+            </div>
+            <div class="row" id="row-done" data-hf-id="row-done">
+              <svg data-hf-id="hf-vdmw" class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle data-hf-id="hf-q513" cx="12" cy="12" r="9"/><circle id="done-fill" data-hf-id="done-fill" cx="12" cy="12" r="10" /><path id="done-tick" data-hf-id="done-tick" d="M7.700 12.300l3 3 5.600-6" /></svg>
+              <span class="label" data-hf-id="label-done">Mark issue as done</span>
+              <kbd class="key" id="hint-done" data-hf-id="hint-done">D</kbd><span id="done-label" data-hf-id="done-label">Done</span>
+            </div>
+            <div class="row" id="row-branch" data-hf-id="row-branch">
+              <svg data-hf-id="hf-u6pt" class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle data-hf-id="hf-1mta" cx="6" cy="18" r="2.500"/><circle data-hf-id="hf-8u55" cx="6" cy="6" r="2.500"/><circle data-hf-id="hf-2riz" cx="18" cy="7" r="2.500"/><path data-hf-id="hf-nz47" d="M6 8.500v7M18 9.500c0 4-5 4-9.500 5.500"/></svg>
+              <span class="label" data-hf-id="label-branch">Copy branch name</span>
+              <kbd class="key" id="hint-branch" data-hf-id="hint-branch">B</kbd>
+            </div>
+            <div class="row" id="row-inbox" data-hf-id="row-inbox">
+              <svg data-hf-id="hf-ul0u" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path data-hf-id="hf-xpuf" d="M3 13l3-8h12l3 8v5a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18zM3 13h5l1.500 3h5l1.500-3h5"/></svg>
+              <span class="label" data-hf-id="label-inbox">Go to inbox</span>
+              <kbd class="key" id="hint-inbox" data-hf-id="hint-inbox">G I</kbd>
+            </div>
+            <div class="row" id="row-mine" data-hf-id="row-mine">
+              <svg data-hf-id="hf-wkjz" class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle data-hf-id="hf-2731" cx="12" cy="12" r="3"/><path data-hf-id="hf-bxuz" d="M4 8V5.500A1.500 1.500 0 0 1 5.500 4H8M16 4h2.500A1.500 1.500 0 0 1 20 5.500V8M20 16v2.500a1.500 1.500 0 0 1-1.500 1.500H16M8 20H5.500A1.500 1.500 0 0 1 4 18.500V16"/></svg>
+              <span class="label" data-hf-id="label-mine">Go to my issues</span>
+              <kbd class="key" id="hint-mine" data-hf-id="hint-mine">G M</kbd>
+            </div>
+            <div class="row" id="row-cycle" data-hf-id="row-cycle">
+              <svg data-hf-id="hf-wyv0" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path data-hf-id="hf-f6nw" d="M20 12a8 8 0 1 1-2.500-5.800M20 3.500V8h-4.500"/></svg>
+              <span class="label" data-hf-id="label-cycle">Open active cycle</span>
+              <kbd class="key" id="hint-cycle" data-hf-id="hint-cycle">G C</kbd>
+            </div>
+            <div class="row" id="row-archived" data-hf-id="row-archived">
+              <svg data-hf-id="hf-55t8" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path data-hf-id="hf-0r6o" d="M4 4.500h16V9H4zM5.500 9v10h13V9M10 13h4"/></svg>
+              <span class="label" data-hf-id="label-archived">View archived issues</span>
+              <kbd class="key" id="hint-archived" data-hf-id="hint-archived">G A</kbd>
+            </div>
+            <div id="list-fade" data-hf-id="list-fade" data-layout-ignore></div>
+          </div>
+          <div id="footer" data-hf-id="footer" data-layout-allow-occlusion>
+            <kbd class="key" data-hf-id="foot-up"><i class="hit" id="hit-up" data-hf-id="hit-up"></i><span data-hf-id="hf-qdxs">↑</span></kbd>
+            <kbd class="key" data-hf-id="foot-down"><i class="hit" id="hit-down" data-hf-id="hit-down"></i><span data-hf-id="hf-plbq">↓</span></kbd>
+            <span class="gap" data-hf-id="foot-nav">Navigate</span>
+            <kbd class="key" data-hf-id="foot-enter"><i class="hit" id="hit-enter" data-hf-id="hit-enter"></i><span data-hf-id="hf-5kho">↵</span></kbd>
+            <span data-hf-id="foot-select">Select</span>
+            <kbd class="key end" data-hf-id="foot-esc">Esc</kbd>
+            <span data-hf-id="foot-close">Close</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shortcut keys: pressed first, then they fly into the search field -->
+    <div id="keys" data-hf-id="keys" class="layer clip" data-start="0" data-duration="1.7" data-track-index="2" data-layout-allow-occlusion style="z-index: 3">
+      <div class="cap" id="cap-cmd" data-hf-id="cap-cmd"><div class="cap-base" id="base-cmd" data-hf-id="base-cmd"></div><div class="cap-face" id="face-cmd" data-hf-id="face-cmd"><div class="cap-lit" id="lit-cmd" data-hf-id="lit-cmd"></div><span class="cap-glyph" data-hf-id="glyph-cmd">⌘</span></div></div>
+      <div class="cap" id="cap-k" data-hf-id="cap-k"><div class="cap-base" id="base-k" data-hf-id="base-k"></div><div class="cap-face" id="face-k" data-hf-id="face-k"><div class="cap-lit" id="lit-k" data-hf-id="lit-k"></div><span class="cap-glyph" data-hf-id="glyph-k">K</span></div></div>
+    </div>
+
+    <!-- Interface sounds (licenses/beui-MIT.txt). Each clip starts 0.005 s before the first visible frame of its action. -->
+    <audio id="sfx-press-cmd" data-hf-id="sfx-press-cmd" class="clip" src="assets/sounds/press.wav" data-start="0.528" data-duration="0.22" data-track-index="20" data-volume="0.5" data-fade-out="0.03" data-audio-group="sfx" preload="auto"></audio>
+    <audio id="sfx-press-k" data-hf-id="sfx-press-k" class="clip" src="assets/sounds/press.wav" data-start="0.662" data-duration="0.2" data-track-index="21" data-volume="0.44" data-fade-out="0.03" data-audio-group="sfx" preload="auto"></audio>
+    <audio id="sfx-open" data-hf-id="sfx-open" class="clip" src="assets/sounds/open.wav" data-start="0.895" data-duration="0.3" data-track-index="20" data-volume="1.4" data-fade-out="0.03" data-audio-group="sfx" preload="auto"></audio>
+    <audio id="sfx-type-i" data-hf-id="sfx-type-i" class="clip" src="assets/sounds/type.wav" data-start="1.695" data-duration="0.16" data-track-index="20" data-volume="0.9" data-fade-out="0.03" data-audio-group="sfx" preload="auto"></audio>
+    <audio id="sfx-type-s1" data-hf-id="sfx-type-s1" class="clip" src="assets/sounds/type.wav" data-start="1.795" data-duration="0.16" data-track-index="21" data-volume="0.74" data-fade-out="0.03" data-audio-group="sfx" preload="auto"></audio>
+    <audio id="sfx-type-s2" data-hf-id="sfx-type-s2" class="clip" src="assets/sounds/type.wav" data-start="1.862" data-duration="0.16" data-track-index="20" data-volume="0.84" data-fade-out="0.03" data-audio-group="sfx" preload="auto"></audio>
+    <audio id="sfx-type-u" data-hf-id="sfx-type-u" class="clip" src="assets/sounds/type.wav" data-start="1.962" data-duration="0.16" data-track-index="21" data-volume="0.78" data-fade-out="0.03" data-audio-group="sfx" preload="auto"></audio>
+    <audio id="sfx-type-e" data-hf-id="sfx-type-e" class="clip" src="assets/sounds/type.wav" data-start="2.028" data-duration="0.16" data-track-index="20" data-volume="0.95" data-fade-out="0.03" data-audio-group="sfx" preload="auto"></audio>
+    <audio id="sfx-select-1" data-hf-id="sfx-select-1" class="clip" src="assets/sounds/select.wav" data-start="2.395" data-duration="0.2" data-track-index="20" data-volume="0.42" data-fade-out="0.03" data-audio-group="sfx" preload="auto"></audio>
+    <audio id="sfx-select-2" data-hf-id="sfx-select-2" class="clip" src="assets/sounds/select.wav" data-start="2.728" data-duration="0.2" data-track-index="21" data-volume="0.38" data-fade-out="0.03" data-audio-group="sfx" preload="auto"></audio>
+    <audio id="sfx-select-3" data-hf-id="sfx-select-3" class="clip" src="assets/sounds/select.wav" data-start="3.062" data-duration="0.2" data-track-index="20" data-volume="0.38" data-fade-out="0.03" data-audio-group="sfx" preload="auto"></audio>
+    <audio id="sfx-select-4" data-hf-id="sfx-select-4" class="clip" src="assets/sounds/select.wav" data-start="3.428" data-duration="0.2" data-track-index="21" data-volume="0.42" data-fade-out="0.03" data-audio-group="sfx" preload="auto"></audio>
+    <audio id="sfx-select-5" data-hf-id="sfx-select-5" class="clip" src="assets/sounds/select.wav" data-start="3.862" data-duration="0.2" data-track-index="20" data-volume="0.42" data-fade-out="0.03" data-audio-group="sfx" preload="auto"></audio>
+    <audio id="sfx-check" data-hf-id="sfx-check" class="clip" src="assets/sounds/check.wav" data-start="4.295" data-duration="0.35" data-track-index="21" data-volume="0.9" data-fade-out="0.03" data-audio-group="sfx" preload="auto"></audio>
+  </div>
+
+  <script>
+    // Brand curve for arrivals, cubic-bezier(0.16, 1, 0.3, 1), solved per frame so any time can be rendered on its own.
+    const arrive = (p) => {
+      if (p <= 0) return 0;
+      if (p >= 1) return 1;
+      const axis = (t, a, b) => 3 * (1 - t) * (1 - t) * t * a + 3 * (1 - t) * t * t * b + t * t * t;
+      let low = 0, high = 1;
+      for (let i = 0; i < 30; i += 1) {
+        const mid = (low + high) / 2;
+        if (axis(mid, 0.16, 0.3) < p) low = mid; else high = mid;
+      }
+      return axis((low + high) / 2, 1, 1);
+    };
+    const tl = gsap.timeline({ paused: true });
+    const brand = getComputedStyle(document.documentElement), value = (name) => brand.getPropertyValue(name).trim();
+    const TEXT = value("--text"), CALM = value("--text-calm"), HINT = value("--text-hint");
+    // Durations in whole frames at 30 FPS: tick 3, fast 6, standard 10, calm 16, scene 26
+    const TICK = 3 / 30, FAST = 6 / 30, STANDARD = 10 / 30, CALMLY = 16 / 30, SCENE = 26 / 30;
+    // A movement that is first visible on frame n starts one frame earlier. Its sound starts on frame n.
+    const seenOn = (n) => (n - 1) / 30;
+
+    // Backdrop: the light fades up, then drifts
+    tl.fromTo("#light-top", { opacity: 0 }, { opacity: 1, duration: SCENE, ease: "sine.inOut" }, 0);
+    tl.fromTo("#light-top", { x: -60 }, { x: 60, duration: 6, ease: "sine.inOut" }, 0);
+
+    // Opening: two keys arrive calmly and are pressed on frames 16 and 20
+    tl.fromTo("#cap-cmd", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 14 / 30, ease: arrive }, 0);
+    tl.fromTo("#cap-k", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 14 / 30, ease: arrive }, 2 / 30);
+    const open = seenOn(27);
+    [["cmd", seenOn(16)], ["k", seenOn(20)]].forEach(([key, at]) => {
+      tl.fromTo("#face-" + key, { y: 0 }, { y: 10, duration: TICK, ease: "power2.out" }, at);
+      tl.fromTo("#lit-" + key, { opacity: 0 }, { opacity: 1, duration: TICK, ease: "none" }, at);
+      tl.to("#face-" + key, { y: 0, duration: STANDARD, ease: arrive }, open);
+      tl.to("#lit-" + key, { opacity: 0, duration: STANDARD, ease: "power2.out" }, open + 2 / 30);
+      tl.fromTo("#base-" + key, { opacity: 1 }, { opacity: 0, duration: FAST, ease: "none" }, open);
+    });
+
+    // Frame 27: the palette opens; the keys become its shortcut hint; the title settles above it
+    tl.fromTo("#panel", { opacity: 0 }, { opacity: 1, duration: FAST, ease: "power1.out" }, open);
+    tl.fromTo("#panel", { y: -46 }, { y: 0, duration: CALMLY, ease: arrive }, open);
+    tl.fromTo("#cap-cmd", { x: 0, y: 0, scale: 1 }, { x: 534.68, y: -256.08, scale: 0.21556, duration: CALMLY, ease: "power3.inOut", immediateRender: false }, open + 1 / 30);
+    tl.fromTo("#cap-k", { x: 0, y: 0, scale: 1 }, { x: 373.24, y: -256.08, scale: 0.21556, duration: CALMLY, ease: "power3.inOut", immediateRender: false }, open);
+    tl.fromTo("#shortcut", { opacity: 0 }, { opacity: 1, duration: TICK, ease: "none" }, open + 17 / 30);
+    tl.to("#keys", { opacity: 0, duration: TICK, ease: "none" }, open + 18 / 30);
+    tl.fromTo("#title", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: CALMLY, ease: arrive }, open + 6 / 30);
+
+    // Rows start in the full list
+    const start = { create: 64, invite: 136, assign: 208, priority: 280, done: 352, branch: 424, inbox: 560, mine: 632, cycle: 704, archived: 776 };
+    Object.entries(start).forEach(([id, y]) => tl.set("#row-" + id, { y }, 0));
+    tl.set("#group-actions", { y: 16 }, 0);
+    tl.set("#group-navigation", { y: 512 }, 0);
+
+    // Frames 51 - 61: "issue" is typed, the list filters on the second letter
+    const typed = [51, 54, 56, 59, 61].map((n) => n / 30 - 0.002);
+    tl.set("#placeholder", { opacity: 0 }, typed[0]);
+    tl.set("#caret", { opacity: 0 }, typed[0]);
+    typed.forEach((at, i) => {
+      tl.set("#q-" + i, { opacity: 1, "--caret": 1 }, at);
+      if (i < typed.length - 1) tl.set("#q-" + i, { "--caret": 0 }, typed[i + 1]);
+    });
+    const filterAt = seenOn(54);
+    tl.to(["#row-invite", "#row-branch", "#row-inbox", "#row-cycle"], { opacity: 0, duration: TICK, ease: "none" }, filterAt);
+    const found = { assign: 136, priority: 208, done: 280, mine: 416, archived: 488 };
+    Object.entries(found).forEach(([id, y], i) => {
+      tl.fromTo("#row-" + id, { y: start[id] }, { y, duration: CALMLY, ease: arrive, immediateRender: false }, filterAt + (i + 1) / 60);
+    });
+    tl.fromTo("#group-navigation", { y: 512 }, { y: 368, duration: CALMLY, ease: arrive, immediateRender: false }, filterAt + 2 / 30);
+    tl.to("#list-fade", { opacity: 0, duration: FAST, ease: "none" }, filterAt + TICK);
+
+    // Frames 72 - 116: arrow keys move the selection
+    tl.set("#highlight", { y: 64 }, 0);
+    tl.set("#row-create", { color: TEXT }, 0);
+    const moves = [[72, "create", "assign", "down"], [82, "assign", "priority", "down"], [92, "priority", "done", "down"], [103, "done", "mine", "down"], [116, "mine", "done", "up"]];
+    const place = { create: 64, ...found };
+    moves.forEach(([frame, from, to, key]) => {
+      const at = seenOn(frame);
+      tl.fromTo("#highlight", { y: place[from] }, { y: place[to], duration: STANDARD, ease: arrive, immediateRender: false }, at);
+      tl.fromTo("#row-" + from, { color: TEXT }, { color: CALM, duration: FAST, ease: "none", immediateRender: false }, at);
+      tl.fromTo("#row-" + to, { color: CALM }, { color: TEXT, duration: TICK, ease: "none", immediateRender: false }, at);
+      tl.fromTo("#hit-" + key, { opacity: 1 }, { opacity: 0, duration: 8 / 30, ease: "power2.in", immediateRender: false }, at + 0.03);
+    });
+
+    // Frame 129: Enter. The chosen row takes the accent, the others step back, then everything rests.
+    const enter = seenOn(129);
+    tl.fromTo("#hit-enter", { opacity: 1 }, { opacity: 0, duration: CALMLY, ease: "power2.in", immediateRender: false }, enter + 0.03);
+    tl.fromTo("#highlight-pick", { opacity: 0 }, { opacity: 1, duration: FAST, ease: "power2.out" }, enter);
+    tl.fromTo("#highlight-tint", { opacity: 1 }, { opacity: 0, duration: FAST, ease: "power2.out", immediateRender: false }, enter);
+    tl.fromTo("#done-fill", { opacity: 0 }, { opacity: 1, duration: TICK, ease: "none" }, enter);
+    tl.fromTo("#done-tick", { strokeDashoffset: 13 }, { strokeDashoffset: 0, duration: STANDARD, ease: "power3.out" }, enter + 1 / 30);
+    tl.fromTo("#hint-done", { opacity: 1 }, { opacity: 0, duration: TICK, ease: "none", immediateRender: false }, enter);
+    tl.fromTo("#done-label", { opacity: 0, x: 12 }, { opacity: 1, x: 0, duration: STANDARD, ease: arrive }, enter + TICK);
+    ["create", "assign", "priority", "mine", "archived"].forEach((id) => {
+      tl.fromTo("#row-" + id, { color: CALM }, { color: HINT, duration: CALMLY, ease: "sine.inOut", immediateRender: false }, enter);
+    });
+
+    // Camera: one slow push that ends at full size, so the last hold is perfectly sharp
+    tl.fromTo("#camera", { scale: 0.97 }, { scale: 1, duration: 2.8, ease: "sine.inOut" }, 1.6);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["main"] = tl;
+  </script>
+</body>
+</html>
