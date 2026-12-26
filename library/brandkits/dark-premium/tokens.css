@@ -1,0 +1,64 @@
+/*
+ * Dark Premium brand values for authored videos. BRANDKIT.md explains how to use them.
+ * Copy this block into the composition. It does not style the OpenMotion interface.
+ * For another product change only the four --accent values, in both themes.
+ */
+:root {
+  --bg: #0a0b0e;
+  --surface: #14161b;
+  --surface-rgb: 20, 22, 27;
+  --raised: #1d2027;
+  --text: #f4f6f8;
+  --text-calm: #a9b0bc;
+  --text-hint: #868e9b;
+  --accent: #3565f5;
+  --accent-rgb: 53, 101, 245;
+  --accent-text: #8fb0ff;
+  --accent-text-rgb: 143, 176, 255;
+  --success: #4cc38a;
+  --warning: #f5b04c;
+  --error: #ff6b6b;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-solid: #2b2f38;
+  --edge: inset 0 1.5px 0 rgba(255, 255, 255, 0.07);
+  --shadow: 0 40px 90px -10px rgba(0, 0, 0, 0.7);
+
+  --r-key: 12px;
+  --r-row: 16px;
+  --r-card: 24px;
+  --r-window: 28px;
+
+  /* Durations in whole frames at 30 FPS: 3, 6, 10, 16 and 26 */
+  --t-tick: 0.1s;
+  --t-fast: 0.2s;
+  --t-standard: 0.333s;
+  --t-calm: 0.533s;
+  --t-scene: 0.867s;
+
+  /* GSAP names: expo.out, power3.inOut, power2.in, sine.inOut */
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-scene: cubic-bezier(0.76, 0, 0.24, 1);
+  --ease-exit: cubic-bezier(0.32, 0, 0.67, 0);
+  --ease-drift: cubic-bezier(0.37, 0, 0.63, 1);
+}
+
+[data-theme="light"] {
+  --bg: #ffffff;
+  --surface: #f6f5f2;
+  --surface-rgb: 246, 245, 242;
+  --raised: #eceae5;
+  --text: #1f1e1c;
+  --text-calm: #5f5c57;
+  --text-hint: #736f69;
+  --accent: #3565f5;
+  --accent-rgb: 53, 101, 245;
+  --accent-text: #2b59e0;
+  --accent-text-rgb: 43, 89, 224;
+  --success: #18794e;
+  --warning: #8f5f00;
+  --error: #c93a3a;
+  --border: rgba(31, 30, 28, 0.1);
+  --border-solid: #e3e1dc;
+  --edge: none;
+  --shadow: 0 24px 60px -12px rgba(31, 30, 28, 0.16);
+}
